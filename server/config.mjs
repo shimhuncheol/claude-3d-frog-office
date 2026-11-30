@@ -1,5 +1,6 @@
 // 설정(config.json) 읽기 — 없거나 깨져도 기본값으로 선다. 손으로 고친 이상한 값은 기본값으로 닫는다.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { REPO_DIR, configFile } from './paths.mjs';
 
@@ -13,6 +14,7 @@ export const DEFAULTS = Object.freeze({
   staleHours: 6,
   kidCommits: 50,
   lang: 'auto',
+  share: null, // 여러 컴퓨터 함께 보기 — { dir, name, publish, every, staleSec } (scripts/share-setup.mjs 가 쓴다)
 });
 
 export const VERSION = (() => {
@@ -42,6 +44,15 @@ export function normalizeConfig(raw) {
     staleHours: num(c.staleHours, 0.05, 24 * 30, DEFAULTS.staleHours),
     kidCommits: num(c.kidCommits, 0, 1e9, DEFAULTS.kidCommits),
     lang: ['auto', 'ko', 'en'].includes(c.lang) ? c.lang : 'auto',
+    share: plainObj(c.share) && typeof c.share.dir === 'string' && c.share.dir.trim()
+      ? {
+          dir: c.share.dir.trim(),
+          name: (typeof c.share.name === 'string' && c.share.name.trim() ? c.share.name.trim() : os.hostname()).slice(0, 30),
+          publish: c.share.publish !== false,
+          every: num(c.share.every, 2, 300, 5),
+          staleSec: num(c.share.staleSec, 15, 24 * 3600, 90),
+        }
+      : null,
   };
 }
 

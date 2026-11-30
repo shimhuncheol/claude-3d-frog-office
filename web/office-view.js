@@ -436,7 +436,7 @@
       const body = await res.json();
       const people = (Array.isArray(body?.people) ? body.people : []).filter(d => d && (d.id || d.path || d.name)).map(norm);
       st.people = people;
-      st.meta = { hooks: body.hooks !== false, demo: !!body.demo };
+      st.meta = { hooks: body.hooks !== false, demo: !!body.demo, devices: Array.isArray(body.devices) ? body.devices : null };
       st.failNet = false;
       OfficeLife.sync(people.map(toLife));
       if (st.sel && !people.some(p => p.id === st.sel)) st.sel = null;     // 퇴근한 사람은 고르기 해제
@@ -452,7 +452,9 @@
     const ppl = st.people;
     const c = s => (ppl || []).filter(p => OfficePanel.modeOf(p) === s).length;
     const subs = (ppl || []).reduce((n, p) => n + (p.subCount || 0), 0);
-    $("summary").textContent = ppl ? t("sum", { w: c("working"), d: c("decision"), r: c("rest") }) + (subs ? t("sum.subs", { n: subs }) : "") : "";
+    const devs = st.meta?.devices;   // 여러 컴퓨터 함께 보기 — 연결된 컴퓨터 이름
+    $("summary").textContent = ppl ? t("sum", { w: c("working"), d: c("decision"), r: c("rest") }) + (subs ? t("sum.subs", { n: subs }) : "")
+      + (devs && devs.length ? t("sum.devices", { list: devs.map(d => d.name).join(", ") }) : "") : "";
     $("demo").hidden = !st.meta?.demo;
     const notes = [];
     if (st.failImg) notes.push(t("note.img"));

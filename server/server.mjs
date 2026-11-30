@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { WEB_DIR, officeHome, pidFile, startingLock } from './paths.mjs';
 import { VERSION, demoPort, loadConfig, resolvePort } from './config.mjs';
 import { buildSnapshot } from './snapshot.mjs';
+import { publish, shareOn, withRemotes } from './share.mjs';
 import { createDemo } from './demo.mjs';
 import { APP, health, openBrowser, removePidFile, urlOf } from './control.mjs';
 
@@ -80,7 +81,8 @@ function sendFile(req, res, abs) {
 export function createOfficeServer({ webDir = WEB_DIR, demo = false, snapshot } = {}) {
   const files = scanWeb(webDir);
   const demoSnap = demo ? createDemo() : null;
-  const make = snapshot || (demo ? async () => demoSnap(Date.now()) : () => buildSnapshot());
+  // 실제 서버는 다른 컴퓨터(공유 폴더) 사람들까지 합쳐 보여 준다. 시험·데모는 그대로
+  const make = snapshot || (demo ? async () => demoSnap(Date.now()) : async () => withRemotes(await buildSnapshot(), loadConfig()));
   let memo = { at: 0, promise: null };
   const getSnapshot = () => {
     const now = Date.now();
@@ -172,6 +174,7 @@ async function main() {
     }
     console.log(`${new Date().toISOString()} claude-3d-frog-office ${VERSION} ${opts.demo ? 'demo ' : ''}listening on ${url}`);
     if (opts.open) openBrowser(url);
+    if (!opts.demo) startPublisher();
   });
   const bye = () => {
     server.close();
@@ -185,6 +188,29 @@ async function main() {
       /* 윈도우에 없는 신호 */
     }
   }
+}
+
+/** 여러 컴퓨터 함께 보기 — 설정이 켜져 있으면 몇 초마다 내 사무실 요약을 공유 폴더에 쓴다.
+ * 설정은 매번 다시 읽으므로 공유를 켜거나 끄는 데 서버를 다시 켤 필요가 없다 */
+function startPublisher() {
+  let busy = false, lastAt = 0, lastErr = '';
+  const tick = async () => {
+    const cfg = loadConfig();
+    if (!shareOn(cfg) || busy || Date.now() - lastAt < cfg.share.every * 1000 - 200) return;
+    busy = true;
+    try {
+      publish(await buildSnapshot(), cfg);
+      lastAt = Date.now(); lastErr = '';
+    } catch (e) {
+      const msg = String(e && e.message || e);
+      if (msg !== lastErr) console.error(new Date().toISOString(), '공유 폴더에 못 썼습니다 / share publish failed:', msg);
+      lastErr = msg; lastAt = Date.now();
+    } finally {
+      busy = false;
+    }
+  };
+  setInterval(tick, 1000).unref();
+  tick();
 }
 
 /** 직접 실행됐나 — 링크 경로로 불려도 맞게 실제 경로끼리 견준다 */
