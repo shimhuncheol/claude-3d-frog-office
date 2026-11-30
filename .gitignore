@@ -3,3 +3,6 @@ node_modules/
 *.log
 .DS_Store
 Thumbs.db
+
+# 컴퓨터마다 다른 이름 파일
+pcname.txt

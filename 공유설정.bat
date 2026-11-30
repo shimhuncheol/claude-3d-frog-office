@@ -10,7 +10,10 @@ if errorlevel 1 (
 echo.
 echo  여러 컴퓨터 함께 보기 설정
 echo  ==========================
-set /p PCNAME= 이 컴퓨터 이름을 적고 Enter (예: 집, 맥북, 학교): 
+set PCNAME=
+rem pcname.txt 에 이름을 적어 두면 묻지 않고 그 이름을 쓴다
+if exist "pcname.txt" set /p PCNAME=<"pcname.txt"
+if "%PCNAME%"=="" set /p PCNAME= 이 컴퓨터 이름을 적고 Enter (예: 집, 맥북, 학교): 
 if "%PCNAME%"=="" set PCNAME=%COMPUTERNAME%
 node scripts\share-setup.mjs --name "%PCNAME%"
 pause
